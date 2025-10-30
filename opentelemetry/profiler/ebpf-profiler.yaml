@@ -1,0 +1,288 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-profiling-collector-config
+  namespace: default
+data:
+  config.yaml: |
+    receivers:
+      profiling:
+        SamplesPerSecond: 19
+
+    processors:
+      batch:
+        send_batch_max_size: 1000
+        timeout: 30s
+        send_batch_size : 800
+
+      resourcedetection:
+        detectors: [ env, system ]
+        timeout: 5s
+        override: false
+        system:
+          hostname_sources: [ "os" ]
+          resource_attributes:
+            host.name:
+              enabled: true
+            host.id:
+              enabled: true
+            os.type:
+              enabled: true
+      k8sattributes/profile:
+        auth_type: "serviceAccount"
+        passthrough: false
+        filter:
+          node_from_env_var: K8S_NODE_NAME
+        extract:
+          metadata:
+            - k8s.pod.name
+            - k8s.pod.uid
+            - k8s.deployment.name
+            - k8s.namespace.name
+            - k8s.statefulset.name
+            - k8s.daemonset.name
+            - k8s.cronjob.name
+            - k8s.node.name
+            - k8s.cluster.uid
+          labels:
+            - tag_name: app.label.component
+              key: app.kubernetes.io/component
+              from: pod
+          otel_annotations: true
+        pod_association:
+          - sources:
+              - from: resource_attribute
+                name: container.id
+    
+      memory_limiter:
+        check_interval: 1s
+        limit_percentage: 70
+        spike_limit_percentage: 30
+
+
+
+    exporters:
+      debug:
+        verbosity: detailed
+      otlp:
+        endpoint: otel-collector.default.svc.cluster.local:4317
+        tls:
+          insecure: true
+
+
+
+    service:
+      pipelines:
+        profiles:
+          receivers: [ profiling ]
+          processors: [ memory_limiter ,resourcedetection, k8sattributes/profile ]
+          exporters: [ otlp,debug ]
+      telemetry:
+        logs:
+          level: info
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: otel-profiling-collector
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: otel-profiling-collector
+rules:
+  - apiGroups: [""]
+    resources:
+      - pods
+      - namespaces
+      - nodes
+      - pods/status
+    verbs: ["get", "watch", "list"]
+  - apiGroups: ["apps"]
+    resources:
+      - replicasets
+      - deployments
+      - daemonsets
+      - statefulsets
+    verbs: ["get", "watch", "list"]
+  - apiGroups: ["batch"]
+    resources:
+      - jobs
+      - cronjobs
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: otel-profiling-collector
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: otel-profiling-collector
+subjects:
+  - kind: ServiceAccount
+    name: otel-profiling-collector
+    namespace: default
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: otel-profiling-collector
+  namespace: default
+  labels:
+    app: otel-profiling-collector
+    component: profiling
+spec:
+  selector:
+    matchLabels:
+      app: otel-profiling-collector
+  template:
+    metadata:
+      labels:
+        app: otel-profiling-collector
+        component: profiling
+
+    spec:
+      serviceAccountName: otel-profiling-collector
+      hostPID: true
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      containers:
+      - name: ebpf-profiler
+        image: otel/opentelemetry-collector-ebpf-profiler:0.137.0
+        securityContext:
+         # procMount: "Unmasked"
+          privileged: true
+          capabilities:
+            add:
+              - SYS_ADMIN
+              - SYS_RESOURCE
+              - SYS_PTRACE
+              - NET_ADMIN
+              - BPF
+        env:
+          - name: K8S_NODE_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: spec.nodeName
+
+
+
+        volumeMounts:
+          - name: config
+            mountPath: /conf
+          - name: debugfs
+            mountPath: /sys/kernel/debug
+
+          - mountPath: /sys/fs/bpf
+            mountPropagation: Bidirectional
+            name: bpf-maps
+          - mountPath: /procRoot
+            name: host-proc
+          - mountPath: /host/proc/sys/net
+            name: host-proc-sys-net
+          - mountPath: /host/proc/sys/kernel
+            name: host-proc-sys-kernel
+          - name: lib-modules
+            mountPath: /lib/modules
+            readOnly: true
+          - name: tracefs
+            mountPath: /sys/kernel/tracing
+            readOnly: true
+
+        command:
+          - /otelcol-ebpf-profiler
+          - --config=/conf/config.yaml
+          - --feature-gates=service.profilesSupport
+
+
+
+        ports:
+          - name: otlp-grpc
+            containerPort: 4317
+            protocol: TCP
+            hostPort: 4317
+          - name: otlp-http
+            containerPort: 4318
+            protocol: TCP
+            hostPort: 4318
+          - name: metrics
+            containerPort: 8888
+            protocol: TCP
+
+
+
+
+
+
+
+
+
+
+      volumes:
+        - name: config
+          configMap:
+            name: otel-profiling-collector-config
+            items:
+              - key: config.yaml
+                path: config.yaml
+        - name: debugfs
+          hostPath:
+            path: /sys/kernel/debug
+            type: Directory
+
+        - name: bpf-maps
+          hostPath:
+            path: /sys/fs/bpf
+            type: Directory
+        - name: host-proc
+          hostPath:
+            path: /proc
+            type: Directory
+        - name: lib-modules
+          hostPath:
+            path: /lib/modules
+            type: Directory
+        - name: host-proc-sys-kernel
+          hostPath:
+            path: /proc/sys/kernel
+            type: Directory
+        - name: host-proc-sys-net
+          hostPath:
+            path: /proc/sys/net
+            type: Directory
+        - name: tracefs
+          hostPath:
+            path: /sys/kernel/tracing
+            type: Directory
+
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-profiling-collector
+  namespace: default
+  labels:
+    app: otel-profiling-collector
+spec:
+  type: ClusterIP
+  clusterIP: None  # Headless service
+  selector:
+    app: otel-profiling-collector
+  ports:
+    - name: otlp-grpc
+      port: 4317
+      targetPort: 4317
+      protocol: TCP
+    - name: otlp-http
+      port: 4318
+      targetPort: 4318
+      protocol: TCP
+    - name: metrics
+      port: 8888
+      targetPort: 8888
+      protocol: TCP

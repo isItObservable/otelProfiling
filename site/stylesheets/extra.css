@@ -1,0 +1,205 @@
+/* Custom styles for OpenTelemetry Profile Documentation */
+
+/* Grid cards styling */
+.grid.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1rem;
+    margin: 2rem 0;
+}
+
+.grid.cards > div {
+    border: 1px solid var(--md-default-fg-color--lightest);
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.grid.cards > div:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+/* Code block improvements */
+.highlight pre {
+    border-radius: 0.5rem;
+}
+
+/* Admonition custom styling */
+.admonition.example {
+    border-left: 4px solid #9c27b0;
+}
+
+.admonition.example > .admonition-title {
+    background-color: rgba(156, 39, 176, 0.1);
+}
+
+/* Table styling improvements */
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1rem 0;
+}
+
+table thead tr {
+    background-color: var(--md-primary-fg-color);
+    color: white;
+}
+
+table tbody tr:nth-child(even) {
+    background-color: var(--md-default-bg-color--light);
+}
+
+table td, table th {
+    padding: 0.75rem;
+    border: 1px solid var(--md-default-fg-color--lightest);
+}
+
+/* Mermaid diagram styling */
+.mermaid {
+    text-align: center;
+    margin: 2rem 0;
+}
+
+/* Profile hierarchy visualization */
+.profile-tree {
+    font-family: 'Courier New', monospace;
+    background-color: var(--md-code-bg-color);
+    padding: 1rem;
+    border-radius: 0.5rem;
+    overflow-x: auto;
+}
+
+.profile-tree pre {
+    margin: 0;
+}
+
+/* Syntax highlighting for YAML in examples */
+.language-yaml .na {
+    color: #4CAF50;
+}
+
+.language-yaml .s {
+    color: #2196F3;
+}
+
+/* Thread activity chart */
+.thread-chart {
+    font-family: monospace;
+    background: var(--md-code-bg-color);
+    padding: 1rem;
+    border-radius: 0.5rem;
+    margin: 1rem 0;
+}
+
+.thread-chart pre {
+    margin: 0;
+}
+
+/* Statistics boxes */
+.stat-box {
+    display: inline-block;
+    padding: 0.5rem 1rem;
+    margin: 0.25rem;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border-radius: 0.5rem;
+    font-weight: bold;
+}
+
+/* Highlight important values */
+.value-highlight {
+    background-color: #fff59d;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+    color: #000;
+}
+
+/* Key-value pair styling */
+.kv-pair {
+    display: flex;
+    margin: 0.25rem 0;
+}
+
+.kv-key {
+    font-weight: 600;
+    color: var(--md-primary-fg-color);
+    min-width: 200px;
+}
+
+.kv-value {
+    color: var(--md-default-fg-color);
+}
+
+/* Timeline styling */
+.timeline {
+    position: relative;
+    padding-left: 2rem;
+    margin: 2rem 0;
+}
+
+.timeline::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: linear-gradient(to bottom, #667eea, #764ba2);
+}
+
+.timeline-item {
+    position: relative;
+    margin-bottom: 1.5rem;
+    padding-left: 1rem;
+}
+
+.timeline-item::before {
+    content: '';
+    position: absolute;
+    left: -2rem;
+    top: 0.5rem;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #667eea;
+    border: 3px solid white;
+    box-shadow: 0 0 0 2px #667eea;
+}
+
+/* Responsive improvements */
+@media (max-width: 768px) {
+    .grid.cards {
+        grid-template-columns: 1fr;
+    }
+
+    table {
+        font-size: 0.9rem;
+    }
+}
+
+/* Dark mode adjustments */
+[data-md-color-scheme="slate"] {
+    .stat-box {
+        background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%);
+    }
+
+    .value-highlight {
+        background-color: #d69e2e;
+        color: #1a202c;
+    }
+}
+
+/* Print styles */
+@media print {
+    .md-header,
+    .md-sidebar,
+    .md-footer {
+        display: none;
+    }
+
+    .md-content {
+        margin: 0;
+    }
+}
